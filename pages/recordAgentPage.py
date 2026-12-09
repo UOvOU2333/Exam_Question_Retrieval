@@ -939,7 +939,23 @@ def record_agent_page():
                         ))
                     with st.expander("查看并处理 %s" % m["match_id"], expanded=False):
                         st.markdown("**本次细则**")
-                        st.markdown(m.get("rubric_content") or "")
+                        rubric_key = "ra_match_rubric_%s" % m["match_id"]
+                        st.text_area(
+                            "细则内容（可编辑）",
+                            value=m.get("rubric_content") or "",
+                            height=240,
+                            key=rubric_key,
+                            label_visibility="collapsed",
+                        )
+                        if st.button("保存修正", key="left_save_rubric_%s" % m["match_id"]):
+                            edited = st.session_state.get(rubric_key, "")
+                            match_store.update_rubric_content(m["match_id"], edited)
+                            record_log(operator="user:%s" % user_id,
+                                       case_id=m.get("matched_question_id"),
+                                       action="rubric_match_revise",
+                                       detail={"match_id": m["match_id"], "edited": True},
+                                       session_id=sid)
+                            _save_and_rerun()
                         if status == "similar":
                             st.markdown("**已有备注**")
                             st.markdown(m.get("existing_content") or "")

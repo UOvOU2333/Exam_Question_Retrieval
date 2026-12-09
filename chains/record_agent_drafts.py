@@ -521,6 +521,14 @@ class MatchDraftStore:
                 return True
         return False
 
+    def update_rubric_content(self, match_id, rubric_content):
+        """人工修正细则正文内容。"""
+        for m in self._items():
+            if m["match_id"] == match_id:
+                m["rubric_content"] = rubric_content
+                return True
+        return False
+
     def list_pending(self):
         return [m for m in self._items() if m["status"] == "pending"]
 
