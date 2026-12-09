@@ -23,13 +23,14 @@ from utils_rev.exceptions import (
 from utils_rev.permissions import is_admin, is_chief
 from utils_rev.render_utils import render_markdown
 
-# 用户主动标注语法：前缀 + 文字 + 后缀（渲染端统一转译）
+# 用户主动标注语法：前缀 + 文字 + 后缀（加粗为 Markdown 原生，其余由渲染端转译）
 _ANNOTATION_WRAPS = {
     "荧光黄": ("==", "=="),
     "荧光绿": ("==绿:", "=="),
     "荧光蓝": ("==蓝:", "=="),
     "红色字": ("【【红:", "】】"),
     "蓝色字": ("【【蓝:", "】】"),
+    "加粗": ("**", "**"),
 }
 
 
@@ -115,10 +116,10 @@ def case_form_page(case_id=None, keep_status: bool = False):
                     st.rerun()
 
         # 标注标记：只生成可复制文本，不读取/修改正文字段，避免与手动插入冲突
-        with st.expander("荧光笔 / 变色标注", expanded=False):
+        with st.expander("荧光笔 / 变色 / 加粗标注", expanded=False):
             st.caption(
                 "选择样式生成标记，复制后粘贴到正文对应位置；"
-                "也可直接手写：==文字==、==绿:文字==、【【红:文字】】"
+                "也可直接手写：==文字==、==绿:文字==、【【红:文字】】、**加粗**"
                 "（颜色后的冒号全角/半角均可）"
             )
             _hl_text = st.text_input("标注文字", key=f"cf_{kid}_hl_text")
@@ -129,8 +130,8 @@ def case_form_page(case_id=None, keep_status: bool = False):
             )
             _hl_prefix, _hl_suffix = _ANNOTATION_WRAPS[_hl_style]
             _hl_raw = (_hl_text or "").strip()
-            if any(ch in _hl_raw for ch in "=【】\n"):
-                st.warning("标注文字不能包含 = 【 】 或换行")
+            if any(ch in _hl_raw for ch in "=【】*\n"):
+                st.warning("标注文字不能包含 = 【 】 * 或换行")
                 _hl_raw = ""
             _hl_marked = f"{_hl_prefix}{_hl_raw or '文字'}{_hl_suffix}"
             st.code(_hl_marked, language="markdown")
