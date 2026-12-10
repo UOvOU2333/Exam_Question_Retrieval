@@ -595,3 +595,58 @@ def search_by_content_similarity(keyword, knowledge_modules=None, limit=1000):
     rows = cur.fetchall()
     conn.close()
     return [dict(r) for r in rows]
+
+
+# =====================
+# 年份 / 卷种 / 题号 三级联动选择（知识库关联题目用）
+# =====================
+def get_question_years():
+    """返回题库中所有有题目的年份（非回收站），按年份降序。"""
+    conn = get_conn()
+    cur = conn.cursor()
+    cur.execute(
+        "SELECT DISTINCT year FROM questions "
+        "WHERE isInRecycleBin = 0 AND year IS NOT NULL AND year != '' "
+        "ORDER BY year DESC"
+    )
+    rows = cur.fetchall()
+    conn.close()
+    return [r[0] for r in rows]
+
+
+def get_paper_types_by_year(year):
+    """返回指定年份下所有卷种（非回收站），按卷种升序。"""
+    conn = get_conn()
+    cur = conn.cursor()
+    cur.execute(
+        "SELECT DISTINCT paper_type FROM questions "
+        "WHERE isInRecycleBin = 0 AND year = ? "
+        "AND paper_type IS NOT NULL AND paper_type != '' "
+        "ORDER BY paper_type",
+        (year,),
+    )
+    rows = cur.fetchall()
+    conn.close()
+    return [r[0] for r in rows]
+
+
+def get_question_nos_by_year_paper(year, paper_type):
+    """返回指定年份+卷种下的题目，按题号数值升序。
+
+    每项含 questionID 与 question_no，供三级选择精确落到具体题目。
+    """
+    conn = get_conn()
+    conn.row_factory = sqlite3.Row
+    cur = conn.cursor()
+    cur.execute(
+        """
+        SELECT questionID, question_no
+        FROM questions
+        WHERE isInRecycleBin = 0 AND year = ? AND paper_type = ?
+        ORDER BY CAST(question_no AS INTEGER), question_no, questionID
+        """,
+        (year, paper_type),
+    )
+    rows = cur.fetchall()
+    conn.close()
+    return [dict(r) for r in rows]

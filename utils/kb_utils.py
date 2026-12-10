@@ -96,25 +96,29 @@ def preset_color_manager_component():
     colors = get_all_preset_colors()
 
     if colors:
-        for c in colors:
-            col1, col2, col3 = st.columns([1, 2, 1])
-            with col1:
-                st.markdown(
-                    f"<div style='width:36px;height:36px;background:{c['color_value']};"
-                    "border-radius:8px;border:1px solid #ccc;'></div>",
-                    unsafe_allow_html=True,
-                )
-            with col2:
-                st.markdown(
-                    f"**{c['color_name']}** &nbsp; <span style='color:gray;font-size:12px'>{c['color_value']}</span>",
-                    unsafe_allow_html=True,
-                )
-            with col3:
-                if st.button("删除", key=f"kb_del_color_{c['id']}"):
-                    if delete_preset_color(c["id"], operator_role=st.session_state.get("role")):
-                        st.rerun()
-                    else:
-                        st.error("删除失败")
+        # 三列并行陈列色卡
+        cols = st.columns(3)
+        for idx, c in enumerate(colors):
+            with cols[idx % 3]:
+                with st.container(border=True):
+                    col_swatch, col_info = st.columns([1, 3])
+                    with col_swatch:
+                        st.markdown(
+                            f"<div style='width:36px;height:36px;background:{c['color_value']};"
+                            "border-radius:8px;border:1px solid #ccc;'></div>",
+                            unsafe_allow_html=True,
+                        )
+                    with col_info:
+                        st.markdown(
+                            f"**{c['color_name']}**  \n"
+                            f"<span style='color:gray;font-size:12px'>{c['color_value']}</span>",
+                            unsafe_allow_html=True,
+                        )
+                    if st.button("删除", key=f"kb_del_color_{c['id']}", use_container_width=True):
+                        if delete_preset_color(c["id"], operator_role=st.session_state.get("role")):
+                            st.rerun()
+                        else:
+                            st.error("删除失败")
     else:
         st.info("暂无预设颜色")
 

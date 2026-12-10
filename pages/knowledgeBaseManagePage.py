@@ -9,6 +9,7 @@
 import streamlit as st
 
 from utils.auth_utils import require_permission, check_permission
+from utils.render_utils import render_markdown
 from utils.kb_utils import (
     color_picker_component,
     preset_color_manager_component,
@@ -30,6 +31,12 @@ from services.knowledge_base_services import (
     add_question_to_entry,
     remove_question_from_entry,
 )
+from services.question_services import (
+    get_question_years,
+    get_paper_types_by_year,
+    get_question_nos_by_year_paper,
+    get_question_by_id,
+)
 
 
 def knowledge_base_manage():
@@ -37,12 +44,12 @@ def knowledge_base_manage():
 
     st.title("知识库管理")
 
-    tab_group, tab_entry, tab_color = st.tabs(["分组管理", "条目管理", "预设颜色"])
+    tab_entry, tab_group, tab_color = st.tabs(["条目管理", "分组管理", "预设颜色"])
 
-    with tab_group:
-        _manage_groups()
     with tab_entry:
         _manage_entries()
+    with tab_group:
+        _manage_groups()
     with tab_color:
         preset_color_manager_component()
 
@@ -182,22 +189,42 @@ def _manage_entries():
                 )
 
     with col_op:
-        st.subheader("新增条目")
-        _entry_form(groups, gmap, existing=None)
-
-        st.divider()
-        st.subheader("编辑/删除条目")
         if entries:
+            # 选择条目：后续关联题目与编辑操作的对象
             sel = st.selectbox("选择条目", entries,
                                format_func=lambda e: f"{e['title']} (ID:{e['id']})",
                                key="kb_edit_entry_sel")
-            _entry_form(groups, gmap, existing=sel)
+
+            # 主要组件：关联题目管理（默认展开）
+            _manage_entry_questions(sel["id"])
+
+            # 编辑条目：标题/正文/分组/颜色等其余组件折叠
+            with st.expander("编辑条目", expanded=False):
+                _entry_form(groups, gmap, existing=sel)
+
+            # 删除操作折叠，防止误触
+            with st.expander("危险操作", expanded=False):
+                st.warning(f"将删除条目 **{sel['title']}**，此操作不可恢复。")
+                if st.button("删除该条目", key=f"kb_del_entry_{sel['id']}", type="primary"):
+                    if soft_delete_entry(sel["id"], st.session_state.get("user_id", 1),
+                                         operator_role=st.session_state.get("role")):
+                        st.rerun()
+                    else:
+                        st.error("删除失败")
         else:
             st.caption("无条目可编辑")
 
+        st.divider()
+        # 新增条目折叠并置于关联题目与编辑下方
+        with st.expander("新增条目", expanded=False):
+            _entry_form(groups, gmap, existing=None)
+
 
 def _entry_form(groups, gmap, existing):
-    """条目新增/编辑表单。existing=None 为新增。"""
+    """条目新增/编辑表单。existing=None 为新增。
+
+    只负责字段与保存；关联题目与删除操作由主区域处理。
+    """
     is_edit = existing is not None
     prefix = "kb_edit" if is_edit else "kb_new"
 
@@ -223,31 +250,20 @@ def _entry_form(groups, gmap, existing):
     )
 
     if is_edit:
-        col_save, col_del = st.columns([1, 1])
-        with col_save:
-            if st.button("保存修改", key=f"{prefix}_save_btn", type="primary"):
-                if not title.strip():
-                    st.warning("标题不能为空")
-                elif update_entry(existing["id"], title=title.strip(), content=content,
-                                  color=color, group_id=group_options[gidx][1],
-                                  updated_by=st.session_state.get("user_id", 1),
-                                  operator_role=st.session_state.get("role")):
-                    st.rerun()
-                else:
-                    st.error("保存失败")
-        with col_del:
-            with st.expander("危险操作"):
-                if st.button("删除该条目", key=f"{prefix}_del_btn", type="primary"):
-                    if soft_delete_entry(existing["id"], st.session_state.get("user_id", 1),
-                                         operator_role=st.session_state.get("role")):
-                        st.rerun()
-                    else:
-                        st.error("删除失败")
-
-        st.divider()
-        _manage_entry_questions(existing["id"])
+        if st.button("保存修改", key=f"{prefix}_save_btn", type="primary",
+                     use_container_width=True):
+            if not title.strip():
+                st.warning("标题不能为空")
+            elif update_entry(existing["id"], title=title.strip(), content=content,
+                              color=color, group_id=group_options[gidx][1],
+                              updated_by=st.session_state.get("user_id", 1),
+                              operator_role=st.session_state.get("role")):
+                st.rerun()
+            else:
+                st.error("保存失败")
     else:
-        if st.button("新增条目", key=f"{prefix}_add_btn", type="primary"):
+        if st.button("新增条目", key=f"{prefix}_add_btn", type="primary",
+                     use_container_width=True):
             if not title.strip():
                 st.warning("标题不能为空")
             elif create_entry(title.strip(), content, color, group_options[gidx][1],
@@ -258,33 +274,116 @@ def _entry_form(groups, gmap, existing):
                 st.error("新增失败")
 
 
+def _render_question_preview(q):
+    """渲染单题预览：元信息 + 题目/答案/解析（复用 render_markdown）。"""
+    meta = []
+    for label, field in (
+        ("年份", "year"), ("卷种", "paper_type"), ("题号", "question_no"),
+        ("题型", "question_type"), ("知识模块", "knowledge_modules"),
+    ):
+        value = q.get(field)
+        if value:
+            meta.append(f"{label}：{value}")
+    if meta:
+        st.caption(" | ".join(meta))
+
+    for label, field in (("题目内容", "content"), ("答案", "answer"), ("解析", "analysis")):
+        value = q.get(field) or ""
+        if value.strip():
+            st.markdown(f"**{label}**")
+            render_markdown(value)
+
+
 def _manage_entry_questions(entry_id):
-    """管理某条目关联的题目（增删）。"""
+    """管理某条目关联的题目（三级选择精确添加 + ID 批量添加）。"""
     st.markdown("**关联题目管理**")
     questions = get_entry_questions(entry_id)
     if questions:
-        st.caption(f"当前关联 {len(questions)} 道题目")
-        for q in questions:
-            tip = f"#{q['questionID']}"
-            if q["year"]:
-                tip += f" {q['year']}"
-            if q["paper_type"]:
-                tip += f" {q['paper_type']}"
-            if q["question_no"]:
-                tip += f" T{q['question_no']}"
-            col_t, col_d = st.columns([4, 1])
-            with col_t:
-                st.caption(tip)
-            with col_d:
-                if st.button("移除", key=f"kb_rm_q_{entry_id}_{q['questionID']}"):
-                    if remove_question_from_entry(entry_id, q["questionID"],
-                                                  operator_role=st.session_state.get("role")):
-                        st.rerun()
+        with st.expander(f"已关联题目（{len(questions)}）", expanded=False):
+            for q in questions:
+                tip = f"#{q['questionID']}"
+                if q["year"]:
+                    tip += f" {q['year']}"
+                if q["paper_type"]:
+                    tip += f" {q['paper_type']}"
+                if q["question_no"]:
+                    tip += f" T{q['question_no']}"
+                col_t, col_d = st.columns([4, 1])
+                with col_t:
+                    st.caption(tip)
+                with col_d:
+                    if st.button("移除", key=f"kb_rm_q_{entry_id}_{q['questionID']}"):
+                        if remove_question_from_entry(entry_id, q["questionID"],
+                                                      operator_role=st.session_state.get("role")):
+                            st.rerun()
     else:
         st.caption("暂无关联题目")
 
+    st.markdown("**添加关联**")
+
+    # 方式一：年份 + 卷种 + 题号 三级联动，精确选取后直接添加
+    years = get_question_years()
+    if years:
+        col_y, col_p, col_n = st.columns(3)
+        with col_y:
+            sel_year = st.selectbox("年份", years, key=f"kb_qs_year_{entry_id}")
+
+        papers = get_paper_types_by_year(sel_year)
+        with col_p:
+            if papers:
+                sel_paper = st.selectbox("卷种", papers,
+                                         key=f"kb_qs_paper_{entry_id}_{sel_year}")
+            else:
+                sel_paper = None
+                st.caption("该年份暂无卷种")
+
+        qitems = get_question_nos_by_year_paper(sel_year, sel_paper) if sel_paper else []
+        with col_n:
+            if qitems:
+                sel_idx = st.selectbox(
+                    "题号",
+                    range(len(qitems)),
+                    format_func=lambda i: (
+                        f"第 {qitems[i]['question_no']} 题（ID:{qitems[i]['questionID']}）"
+                    ),
+                    key=f"kb_qs_no_{entry_id}_{sel_year}_{sel_paper}",
+                )
+            else:
+                sel_idx = None
+                st.caption("暂无可选题号")
+
+        # 折叠预览所选题目，便于确认是否选错
+        if sel_idx is not None:
+            selected = qitems[sel_idx]
+            preview_q = get_question_by_id(selected["questionID"])
+            if preview_q:
+                with st.expander(
+                    f"预览所选题目：第 {selected['question_no']} 题"
+                    f"（ID:{selected['questionID']}）",
+                    expanded=False,
+                    key=f"kb_qs_preview_{entry_id}_{selected['questionID']}",
+                ):
+                    _render_question_preview(dict(preview_q))
+
+        if st.button("添加所选题目", key=f"kb_add_selected_q_{entry_id}",
+                     type="primary", use_container_width=True):
+            if sel_idx is not None:
+                qid = qitems[sel_idx]["questionID"]
+                if add_question_to_entry(entry_id, qid, st.session_state.get("user_id", 1),
+                                         operator_role=st.session_state.get("role")):
+                    st.rerun()
+                else:
+                    st.error("添加失败")
+            else:
+                st.warning("请先选择有效的年份/卷种/题号")
+    else:
+        st.caption("题库暂无题目，无法按年份选择")
+
+    # 方式二：直接输入题目ID批量添加（保留原有方式）
+    st.caption("或直接输入题目ID")
     st.text_input("添加题目ID（多个用逗号分隔）", key=f"kb_add_qids_{entry_id}")
-    if st.button("添加关联", key=f"kb_add_q_btn_{entry_id}"):
+    if st.button("按ID添加关联", key=f"kb_add_q_btn_{entry_id}",
+                 use_container_width=True):
         raw = st.session_state.get(f"kb_add_qids_{entry_id}", "")
         ids = [s.strip() for s in raw.split(",") if s.strip()]
         ok = 0
