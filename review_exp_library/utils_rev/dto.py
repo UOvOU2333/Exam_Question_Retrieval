@@ -144,3 +144,19 @@ class SubjectNode:
     name: str
     sort_order: int
     is_deleted: bool
+
+
+@dataclass
+class AnnouncementDTO:
+    """公告展示对象（含已读状态）。"""
+    id: int
+    title: str
+    content: str
+    level: str
+    is_pinned: bool
+    visible_roles: List[str]
+    creator_username: str
+    creator_display_name: str
+    created_at: datetime
+    updated_at: datetime
+    is_read: bool = False

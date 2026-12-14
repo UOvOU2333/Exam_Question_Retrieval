@@ -24,6 +24,10 @@ def browse_page():
         case_form_page(case_id=editing_id)
         return
 
+    # 搜索页顶部公告区：有未读公告时展示
+    from pages_rev.AnnouncementBanner import render_announcement_banner
+    render_announcement_banner(user)
+
     st.subheader("浏览与搜索")
 
     col_b, col_s, col_t, col_sub = st.columns(4)

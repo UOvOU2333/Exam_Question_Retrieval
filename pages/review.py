@@ -30,6 +30,7 @@ def _render_rev_subnav() -> str:
         return sac.menu(
             items=[
                 sac.MenuItem('浏览与搜索', icon='search'),
+                sac.MenuItem('全部公告', icon='megaphone'),
                 sac.MenuItem('新建案例', icon='plus-circle'),
                 sac.MenuItem('我的案例', icon='person'),
                 sac.MenuItem('待审核', icon='clipboard-check'),
@@ -66,6 +67,12 @@ def review_exp_library_page():
         st.session_state["rev_edit_id"] = pending_edit
         st.session_state["rev_subnav_menu"] = "新建案例"
 
+    # 公告横幅跳转“全部公告”：在子导航 widget 实例化前应用待处理导航，
+    # 避免 Streamlit 禁止实例化后修改 widget 对应 session_state 的报错。
+    pending_nav = st.session_state.pop("rev_pending_nav", None)
+    if pending_nav is not None:
+        st.session_state["rev_subnav_menu"] = pending_nav
+
     menu = _render_rev_subnav()
     user = get_current_user()
     logged_in = user is not None
@@ -73,6 +80,14 @@ def review_exp_library_page():
     if menu == "浏览与搜索":
         from pages_rev.BrowsePage import browse_page
         browse_page()
+    elif menu == "全部公告":
+        if not logged_in:
+            st.warning("请先登录")
+            from pages_rev.LoginPage import login
+            login()
+        else:
+            from pages_rev.AnnouncementPage import announcement_page
+            announcement_page()
     elif menu == "新建案例":
         if not logged_in:
             st.warning("请先登录")

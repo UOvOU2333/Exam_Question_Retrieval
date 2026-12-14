@@ -66,6 +66,8 @@ def init_db():
     from models_rev.Section import Section
     from models_rev.CaseType import CaseType
     from models_rev.Subject import Subject
+    from models_rev.Announcement import Announcement
+    from models_rev.AnnouncementRead import AnnouncementRead
 
     Base.metadata.create_all(engine)
     _migrate(engine)

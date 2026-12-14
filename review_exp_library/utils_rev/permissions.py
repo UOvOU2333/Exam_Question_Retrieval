@@ -33,6 +33,7 @@ PERMISSIONS = {
     "backup":          (ROLE_ADMIN, ROLE_CHIEF),
     "manage_members":  (ROLE_ADMIN, ROLE_CHIEF),
     "manage_catalog":  (ROLE_ADMIN, ROLE_CHIEF),
+    "manage_announcement": (ROLE_ADMIN,),
     "self_manage":     (ROLE_ADMIN, ROLE_CHIEF, ROLE_EDITOR, ROLE_VIEWER),
 }
 
