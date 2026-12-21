@@ -5,6 +5,7 @@ import streamlit as st
 from utils.auth_utils import require_permission
 from utils.render_utils import render_markdown
 from utils.multi_func import rich_markdown
+from utils.audit import audit
 from services.question_services import create_question
 from services.user_services import is_ai_enabled
 from tools.exam_type_utils import (
@@ -176,6 +177,11 @@ def upload():
         )
 
         st.session_state["update_qid"] = qid
+
+        audit("create_question", {
+            "qid": qid, "year": year, "paper_type": paper_type,
+            "question_no": question_no, "question_type": question_type,
+        })
 
         st.session_state["form_version"] = key_suffix + 1
         

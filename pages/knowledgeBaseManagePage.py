@@ -9,6 +9,7 @@
 import streamlit as st
 
 from utils.auth_utils import require_permission, check_permission
+from utils.audit import audit
 from utils.render_utils import render_markdown
 from utils.kb_utils import (
     color_picker_component,
@@ -128,6 +129,7 @@ def _manage_groups():
             elif create_group(new_name.strip(), parent_options[pidx][1],
                               st.session_state.get("user_id", 1),
                               operator_role=st.session_state.get("role")):
+                audit("create_group", {"name": new_name.strip(), "parent_id": parent_options[pidx][1]})
                 st.rerun()
             else:
                 st.error("新增失败")
@@ -149,6 +151,7 @@ def _manage_groups():
                                     parent_id=parent_options[new_parent][1],
                                     updated_by=st.session_state.get("user_id", 1),
                                     operator_role=st.session_state.get("role")):
+                        audit("update_group", {"group_id": sel["id"], "name": new_title.strip()})
                         st.rerun()
                     else:
                         st.error("保存失败")
@@ -157,6 +160,7 @@ def _manage_groups():
                     if st.button("删除该分组", key="kb_del_group_btn", type="primary"):
                         if soft_delete_group(sel["id"], st.session_state.get("user_id", 1),
                                              operator_role=st.session_state.get("role")):
+                            audit("delete_group", {"group_id": sel["id"]})
                             st.rerun()
                         else:
                             st.error("删除失败")
@@ -208,6 +212,7 @@ def _manage_entries():
                 if st.button("删除该条目", key=f"kb_del_entry_{sel['id']}", type="primary"):
                     if soft_delete_entry(sel["id"], st.session_state.get("user_id", 1),
                                          operator_role=st.session_state.get("role")):
+                        audit("delete_entry", {"entry_id": sel["id"], "title": sel["title"]})
                         st.rerun()
                     else:
                         st.error("删除失败")
@@ -258,6 +263,7 @@ def _entry_form(groups, gmap, existing):
                               color=color, group_id=group_options[gidx][1],
                               updated_by=st.session_state.get("user_id", 1),
                               operator_role=st.session_state.get("role")):
+                audit("update_entry", {"entry_id": existing["id"], "title": title.strip()})
                 st.rerun()
             else:
                 st.error("保存失败")
@@ -269,6 +275,7 @@ def _entry_form(groups, gmap, existing):
             elif create_entry(title.strip(), content, color, group_options[gidx][1],
                               st.session_state.get("user_id", 1),
                               operator_role=st.session_state.get("role")):
+                audit("create_entry", {"title": title.strip(), "group_id": group_options[gidx][1]})
                 st.rerun()
             else:
                 st.error("新增失败")
@@ -315,6 +322,7 @@ def _manage_entry_questions(entry_id):
                     if st.button("移除", key=f"kb_rm_q_{entry_id}_{q['questionID']}"):
                         if remove_question_from_entry(entry_id, q["questionID"],
                                                       operator_role=st.session_state.get("role")):
+                            audit("remove_entry_question", {"entry_id": entry_id, "qid": q["questionID"]})
                             st.rerun()
     else:
         st.caption("暂无关联题目")
@@ -371,6 +379,7 @@ def _manage_entry_questions(entry_id):
                 qid = qitems[sel_idx]["questionID"]
                 if add_question_to_entry(entry_id, qid, st.session_state.get("user_id", 1),
                                          operator_role=st.session_state.get("role")):
+                    audit("add_entry_question", {"entry_id": entry_id, "qid": qid})
                     st.rerun()
                 else:
                     st.error("添加失败")
@@ -392,6 +401,7 @@ def _manage_entry_questions(entry_id):
                 qid = int(s)
                 if add_question_to_entry(entry_id, qid, st.session_state.get("user_id", 1),
                                          operator_role=st.session_state.get("role")):
+                    audit("add_entry_question", {"entry_id": entry_id, "qid": qid})
                     ok += 1
             except ValueError:
                 continue

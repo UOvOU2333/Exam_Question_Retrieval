@@ -12,6 +12,7 @@ from pages.knowledgeBasePage import knowledge_base_page
 from utils.navbar_utils import navbar
 from utils.permissions import has_permission
 from utils.app_logger import get_logger
+from utils.audit import log_startup
 
 log = get_logger("main")
 
@@ -47,6 +48,8 @@ st.set_page_config(
 
 
 def main():
+    log_startup("main")
+
     # Sidebar navigation
     with st.sidebar:
         navbar("homePage")

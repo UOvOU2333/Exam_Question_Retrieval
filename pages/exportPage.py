@@ -12,6 +12,7 @@ from services.paper_export_services import (
     get_paper_questions,
 )
 from utils.export_utils import export_to_word, export_to_pdf
+from utils.audit import audit
 
 
 def export():
@@ -128,6 +129,10 @@ def export():
                     mime = "application/pdf"
 
                 filename = f"{paper_title}.{ext}"
+                audit("export_paper", {
+                    "year": selected_year, "paper_type": selected_paper,
+                    "format": export_format, "count": len(questions),
+                })
                 st.success(f"✅ {export_format} 文件生成成功！({len(file_bytes) / 1024:.1f} KB)")
 
                 st.download_button(

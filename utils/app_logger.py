@@ -56,6 +56,11 @@ def _init_root_logger():
     root.propagate = False
     _initialized = True
 
+    # 进程启动标记：服务器重启（运维/部署/OOM）后据此识别重启分界
+    root.info(
+        "APP_START pid=%s cwd=%s", os.getpid(), os.getcwd()
+    )
+
 
 def get_logger(name: str) -> logging.Logger:
     """获取按模块命名的 logger。

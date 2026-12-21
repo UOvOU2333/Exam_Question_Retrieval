@@ -3,6 +3,7 @@ import streamlit_antd_components as sac
 from time import sleep
 
 from utils.auth_utils import require_login, check_permission
+from utils.audit import audit
 from utils.permissions import is_admin
 from utils.render_utils import render_markdown
 from utils.note_utils import display_notes_list
@@ -147,6 +148,29 @@ def search():
             question_type=question_type_filter if question_type_filter != "（不限）" else None,
             knowledge_modules=knowledge_modules_filter or None,
         )
+
+    # ===== 审计：记录一次有效检索（按参数签名去重，避免 rerun 重复记录）=====
+    _search_sig = (
+        show_choice, keyword.strip(), tuple(years or []),
+        paper_type.strip(), question_no.strip(), question_type_filter,
+        tuple(knowledge_modules_filter or []), type_id,
+        note_content.strip(), note_creator.strip(),
+    )
+    if st.session_state.get("_last_search_sig") != _search_sig:
+        st.session_state["_last_search_sig"] = _search_sig
+        audit("search_questions", {
+            "mode": show_choice,
+            "keyword": keyword.strip() or None,
+            "years": list(years or []),
+            "paper_type": paper_type.strip() or None,
+            "question_no": question_no.strip() or None,
+            "question_type": question_type_filter if question_type_filter != "（不限）" else None,
+            "knowledge_modules": list(knowledge_modules_filter or []),
+            "note_type_id": type_id,
+            "note_content": note_content.strip() or None,
+            "note_creator": note_creator.strip() or None,
+            "result_count": len(results),
+        })
 
     st.divider()
 

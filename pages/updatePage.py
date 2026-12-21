@@ -4,6 +4,7 @@ import streamlit as st
 from utils.auth_utils import check_permission, require_permission
 from utils.render_utils import render_markdown
 from utils.multi_func import rich_markdown
+from utils.audit import audit
 from services.question_services import update_question, get_question_by_id, move_to_recycle_bin
 from tools.exam_type_utils import (
     QUESTION_TYPES,
@@ -178,6 +179,10 @@ def update():
                     knowledge_modules=knowledge_modules,
                 )
 
+                audit("update_question", {
+                    "qid": qid, "year": year, "paper_type": paper_type,
+                    "question_no": question_no,
+                })
                 st.success("🎉 试题上传成功")
 
         with col2:
@@ -215,6 +220,7 @@ def delete_confirm_dialog(qid):
         if st.button("确定", type="primary", use_container_width=True):
             try:
                 move_to_recycle_bin(qid)
+                audit("delete_question", {"qid": qid})
                 st.success(f"✅ 题目 ID {qid} 已成功移至回收站")
                 st.session_state.show_delete_dialog = False
                 st.rerun()

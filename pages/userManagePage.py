@@ -3,6 +3,7 @@ import streamlit as st
 import hashlib
 
 from utils.auth_utils import require_permission
+from utils.audit import audit
 from utils.permissions import ALL_ROLES, ROLE_NAMES, is_admin, ROLE_EN_SHORT, can_be_authorized_for_record_agent
 from services.user_services import (
     get_all_users_with_deleted,
@@ -36,6 +37,7 @@ def permanent_delete_confirm_dialog(uid, uname):
         if st.button("确定删除", type="primary", key=f"perm_del_ok_{uid}", use_container_width=True):
             try:
                 delete_user(uid)
+                audit("delete_user", {"target_id": uid, "target_username": uname})
                 st.success(f"用户 {uname} 已永久删除")
                 st.rerun()
             except Exception as e:
@@ -100,10 +102,12 @@ def user_manage():
                                 elif ai_enabled:
                                     if st.button("取消授权", key=f"ai_rm_{uid}", type="secondary"):
                                         remove_ai_whitelist(uid)
+                                        audit("revoke_ai", {"target_id": uid})
                                         st.rerun()
                                 else:
                                     if st.button("授权", key=f"ai_add_{uid}", type="primary"):
                                         add_ai_whitelist(uid, st.session_state.get("user_id"))
+                                        audit("grant_ai", {"target_id": uid})
                                         st.rerun()
                             with op_b:
                                 st.caption("录题Agent")
@@ -116,12 +120,16 @@ def user_manage():
                                         ok, msg = revoke_record_agent(uid, st.session_state.get("user_id"))
                                         if not ok:
                                             st.error(msg)
+                                        else:
+                                            audit("revoke_record_agent", {"target_id": uid})
                                         st.rerun()
                                 else:
                                     if st.button("授权", key=f"ra_add_{uid}", type="primary"):
                                         ok, msg = grant_record_agent(uid, st.session_state.get("user_id"))
                                         if not ok:
                                             st.error(msg)
+                                        else:
+                                            audit("grant_record_agent", {"target_id": uid})
                                         st.rerun()
                             with op_c:
                                 st.caption("角色")
@@ -157,6 +165,7 @@ def user_manage():
                         hash_password(new_password),
                         new_role
                     )
+                    audit("create_user", {"target_username": new_username, "role": new_role})
                     st.success("用户创建成功")
                     st.rerun()
                 except Exception as e:
@@ -198,10 +207,12 @@ def user_manage():
                     elif sel_ai_enabled:
                         if st.button("移除AI授权", key=f"edit_ai_rm_{sel_uid}", type="secondary"):
                             remove_ai_whitelist(sel_uid)
+                            audit("revoke_ai", {"target_id": sel_uid})
                             st.rerun()
                     else:
                         if st.button("新增AI授权", key=f"edit_ai_add_{sel_uid}", type="primary"):
                             add_ai_whitelist(sel_uid, st.session_state.get("user_id"))
+                            audit("grant_ai", {"target_id": sel_uid})
                             st.rerun()
                     # 录题 Agent 授权
                     st.caption("录题AI授权")
@@ -214,12 +225,16 @@ def user_manage():
                             ok, msg = revoke_record_agent(sel_uid, st.session_state.get("user_id"))
                             if not ok:
                                 st.error(msg)
+                            else:
+                                audit("revoke_record_agent", {"target_id": sel_uid})
                             st.rerun()
                     else:
                         if st.button("授权录题AI", key=f"edit_ra_add_{sel_uid}", type="primary"):
                             ok, msg = grant_record_agent(sel_uid, st.session_state.get("user_id"))
                             if not ok:
                                 st.error(msg)
+                            else:
+                                audit("grant_record_agent", {"target_id": sel_uid})
                             st.rerun()
 
             new_role = st.selectbox(
@@ -236,6 +251,7 @@ def user_manage():
                     with left_btn:
                         if st.button("更新角色", type="primary"):
                             update_user_role(selected_id, new_role)
+                            audit("update_user_role", {"target_id": selected_id, "new_role": new_role})
                             st.success("角色已更新")
                             st.rerun()
                     if st.button("禁用用户", type="secondary", key=f"edit_disable_{sel_uid}"):
@@ -243,11 +259,13 @@ def user_manage():
                             st.error("不能禁用当前登录用户")
                         else:
                             soft_delete_user(selected_id)
+                            audit("disable_user", {"target_id": selected_id, "target_username": sel_uname})
                             st.success("用户已禁用")
                             st.rerun()
                 else:
                     if st.button("恢复用户", type="primary", key=f"edit_enable_{sel_uid}"):
                         restore_user(selected_id)
+                        audit("restore_user", {"target_id": selected_id, "target_username": sel_uname})
                         st.success("用户已恢复")
                         st.rerun()
 

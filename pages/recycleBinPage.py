@@ -6,6 +6,7 @@ from services.recycleBin_services import get_questions_in_recycle_bin, restore_t
 from utils.auth_utils import check_permission, require_permission
 from utils.note_utils import display_notes_list
 from utils.render_utils import render_markdown
+from utils.audit import audit
 
 
 def recycle_bin():
@@ -121,6 +122,7 @@ def delete_total_confirm_dialog(qid):
                      use_container_width=True):
             try:
                 delete_question(qid)
+                audit("purge_question", {"qid": qid})
                 st.success(f"✅ 题目 ID {qid} 已彻底删除")
                 st.session_state.show_delete_total_dialog = False
                 st.rerun()
@@ -152,6 +154,7 @@ def restore_confirm_dialog(qid):
                      use_container_width=True):
             try:
                 restore_the_question(qid)
+                audit("restore_question", {"qid": qid})
                 st.success(f"✅ 题目 ID {qid} 已成功恢复")
                 st.session_state.show_restore_dialog = False
                 st.rerun()

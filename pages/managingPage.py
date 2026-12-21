@@ -12,6 +12,7 @@ from pages.exportPage import export
 from pages.paperTypeBatchChangePage import paper_type_batch_change
 from utils.navbar_utils import navbar, info_update
 from utils.auth_utils import check_permission
+from utils.audit import log_startup
 
 
 st.set_page_config(
@@ -21,6 +22,8 @@ st.set_page_config(
 
 
 def main():
+    log_startup("managing")
+
     # Sidebar navigation
     with st.sidebar:
         navbar("managingPage")
